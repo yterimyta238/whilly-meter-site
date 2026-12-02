@@ -11,12 +11,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check the FTP server is reachable
+        env:
+          H: ${{ secrets.FTP_SERVER }}
+        run: |
+          H="${H#ftp://}"; H="${H#ftps://}"; H="${H%%/*}"
+          if [ -z "$H" ]; then echo "::error::FTP_SERVER is empty"; exit 1; fi
+          ip=$(getent hosts "$H" | awk '{print $1}' | head -1)
+          [ -n "$ip" ] && echo "::warning::FTP_SERVER resolves to $ip" || echo "::error::FTP_SERVER does not resolve (wrong address?)"
+          for port in 21 990 21098; do
+            if timeout 8 bash -c "</dev/tcp/$H/$port" 2>/dev/null; then echo "::warning::port $port open"; else echo "::warning::port $port closed"; fi
+          done
       - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_DIR || 'public_html/' }}
+          protocol: ftps
+          timeout: 120000
           exclude: |
             **/.git*
             **/.git*/**
