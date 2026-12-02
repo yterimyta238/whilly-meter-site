@@ -54,3 +54,14 @@ jobs:
           sudo apt-get install -y -qq lftp >/dev/null 2>&1
           out=$(lftp -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:max-retries 1; set net:timeout 20; pwd; cls -1a; cd ..; pwd; cls -1a; bye" -u "$U","$P" "$H" 2>&1 | head -60 | tr '\n' '|')
           echo "::warning::ftp: $out"
+      - name: Find the uploaded files on the site
+        if: always()
+        env:
+          U: ${{ secrets.FTP_USERNAME }}
+        run: |
+          l="${U%@*}"
+          for path in "$l" "public_html/$l" "deploy" "emd.monster"; do
+            r=$(curl -sk -m 15 -o /dev/null -w '%{http_code}' "https://emd.monster/$path/index.html")
+            echo "::warning::candidate len=${#path} first=${path:0:3} -> $r"
+          done
+          echo "::warning::login part length ${#l}, has @: $([[ "$U" == *@* ]] && echo yes || echo no)"
