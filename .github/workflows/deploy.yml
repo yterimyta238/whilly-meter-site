@@ -34,3 +34,13 @@ jobs:
             **/.git*
             **/.git*/**
             README.md
+      - name: Check the live site
+        if: always()
+        run: |
+          for d in emd.monster www.emd.monster; do echo "::warning::$d A = $(getent ahostsv4 $d | awk '{print $1}' | sort -u | tr '\n' ' ')"; done
+          for u in https://emd.monster/ http://emd.monster/ https://emd.monster/emulator.html https://emd.monster/.ftp-deploy-sync-state.json; do
+            r=$(curl -sk -m 20 -o /tmp/b -w '%{http_code} %{size_download} %{url_effective}' -L "$u" || echo fail)
+            t=$(grep -o '<title>[^<]*' /tmp/b 2>/dev/null | head -1)
+            echo "::warning::$u -> $r $t"
+          done
+          echo "::warning::cert: $(echo | timeout 10 openssl s_client -connect emd.monster:443 -servername emd.monster 2>/dev/null | openssl x509 -noout -subject -issuer -enddate 2>/dev/null | tr '\n' ' ')"
