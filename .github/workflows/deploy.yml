@@ -44,3 +44,13 @@ jobs:
             echo "::warning::$u -> $r $t"
           done
           echo "::warning::cert: $(echo | timeout 10 openssl s_client -connect emd.monster:443 -servername emd.monster 2>/dev/null | openssl x509 -noout -subject -issuer -enddate 2>/dev/null | tr '\n' ' ')"
+      - name: Show where the FTP account lands
+        if: always()
+        env:
+          H: ${{ secrets.FTP_SERVER }}
+          U: ${{ secrets.FTP_USERNAME }}
+          P: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          sudo apt-get install -y -qq lftp >/dev/null 2>&1
+          out=$(lftp -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:max-retries 1; set net:timeout 20; pwd; cls -1a; cd ..; pwd; cls -1a; bye" -u "$U","$P" "$H" 2>&1 | head -60 | tr '\n' '|')
+          echo "::warning::ftp: $out"
